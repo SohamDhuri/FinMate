@@ -1,16 +1,37 @@
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
 __pycache__/
 *.py[cod]
-.venv/
-.env
+.pytest_cache/
 
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Frontend dependencies and builds
+node_modules/
+dist/
+
+# Local databases
 *.db
 *.sqlite
 *.sqlite3
 
-node_modules/
-dist/
+# Uploaded invoices and generated files
+backend/uploads/
+uploads/
 
+# IDE and operating system files
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
 
-data/uploads/
-exports/
+# Logs
+*.log
