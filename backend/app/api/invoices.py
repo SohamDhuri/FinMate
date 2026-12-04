@@ -5,6 +5,8 @@ from app.services.invoice_extractor import extract_invoice_data
 from app.services.invoice_validator import validate_invoice
 from app.services.accounting_classifier import classify_invoice
 from app.services.voucher_generator import generate_purchase_voucher
+from app.services.approval_rules import get_approval_blockers
+from app.services.upload_safety import save_upload_safely
 import shutil
 import uuid
 
@@ -30,10 +32,9 @@ async def upload_invoice(file: UploadFile = File(...)):
             detail="Only PDF, PNG, JPG and JPEG files are supported."
         )
 
-    file_path = UPLOAD_DIR / file.filename
-
-    with file_path.open("wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    file_path = save_upload_safely(
+    file.file, file.filename, allowed_extensions, UPLOAD_DIR
+    )
 
     return {
         "message": "Invoice uploaded successfully",
@@ -53,10 +54,9 @@ async def extract_invoice_text(file: UploadFile = File(...)):
             detail="Only PDF files are supported for text extraction."
         )
 
-    temp_path = UPLOAD_DIR / f"temp_{file.filename}"
-
-    with temp_path.open("wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    temp_path = save_upload_safely(
+    file.file, file.filename, allowed_extensions, UPLOAD_DIR
+    )
 
     try:
         extracted_text = extract_text_from_pdf(str(temp_path))
@@ -85,11 +85,9 @@ async def extract_invoice_data_endpoint(file: UploadFile = File(...)):
             detail="Only PDF files are supported."
         )
 
-    temp_path = UPLOAD_DIR / f"temp_{file.filename}"
-
-    with temp_path.open("wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
+    temp_path = save_upload_safely(
+    file.file, file.filename, allowed_extensions, UPLOAD_DIR
+    )
     try:
         extracted_text = extract_text_from_pdf(str(temp_path))
 
@@ -118,8 +116,8 @@ async def generate_voucher(invoice: dict):
 
     voucher = generate_purchase_voucher(invoice)
 
-    total_debit = round(float(voucher.get("total_debit", 0)), 2)
-    total_credit = round(float(voucher.get("total_credit", 0)), 2)
+    total_debit = voucher["total_debit"]
+    total_credit = voucher["total_credit"]
     balanced = total_debit == total_credit
 
     review_id = str(uuid.uuid4())
@@ -153,10 +151,14 @@ async def approve_voucher(review_id: str):
             detail="This voucher has already been reviewed."
         )
 
-    if not review["balanced"]:
+    # The server re-checks everything itself; it does not rely on the
+    # web page having disabled the Approve button.
+    blockers = get_approval_blockers(review)
+
+    if blockers:
         raise HTTPException(
             status_code=400,
-            detail="Cannot approve an unbalanced voucher."
+            detail="Cannot approve: " + " ".join(blockers)
         )
 
     review["approval_status"] = "APPROVED"
@@ -211,10 +213,9 @@ async def process_invoice(file: UploadFile = File(...)):
             detail="Only PDF files are supported for processing."
         )
 
-    temp_path = UPLOAD_DIR / f"temp_{uuid.uuid4().hex}_{Path(file.filename).name}"
-
-    with temp_path.open("wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    temp_path = save_upload_safely(
+    file.file, file.filename, allowed_extensions, UPLOAD_DIR
+    )
 
     try:
         extracted_text = extract_text_from_pdf(str(temp_path))
@@ -224,12 +225,9 @@ async def process_invoice(file: UploadFile = File(...)):
 
         voucher = generate_purchase_voucher(invoice_data)
 
-        total_debit = round(float(voucher.get("total_debit", 0)), 2)
-        total_credit = round(float(voucher.get("total_credit", 0)), 2)
-        balanced = (
-            round(total_debit, 2) == round(total_credit, 2)
-            and total_debit > 0
-        )
+        total_debit = voucher["total_debit"]
+        total_credit = voucher["total_credit"]
+        balanced = total_debit == total_credit and total_debit > 0
 
         review_id = str(uuid.uuid4())
 

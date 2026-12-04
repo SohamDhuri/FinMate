@@ -1,3 +1,5 @@
+from decimal import Decimal
+from app.services.money import to_money, money_or_zero
 from datetime import datetime
 
 
@@ -82,22 +84,19 @@ def validate_invoice(invoice: dict) -> dict:
     )
 
     # 4. Invoice total calculation
-    taxable = invoice.get("taxable_amount")
-    cgst = invoice.get("cgst") or 0
-    sgst = invoice.get("sgst") or 0
-    igst = invoice.get("igst") or 0
-    total = invoice.get("total_amount")
+    taxable = to_money(invoice.get("taxable_amount"))
+    cgst = money_or_zero(invoice.get("cgst"))
+    sgst = money_or_zero(invoice.get("sgst"))
+    igst = money_or_zero(invoice.get("igst"))
+    total = to_money(invoice.get("total_amount"))
 
     if taxable is not None and total is not None:
 
         calculated_total = taxable + cgst + sgst + igst
 
-        difference = round(
-            calculated_total - total,
-            2
-        )
+        difference = calculated_total - total
 
-        total_valid = abs(difference) <= 0.01
+        total_valid = abs(difference) <= Decimal("0.01")
 
         add_check(
             "Invoice Total Calculation",

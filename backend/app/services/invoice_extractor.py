@@ -1,5 +1,6 @@
 import re
 from typing import Optional
+from app.services.money import to_money
 
 
 def extract_invoice_data(text: str) -> dict:
@@ -43,15 +44,15 @@ def extract_invoice_data(text: str) -> dict:
     )
 
     cgst = find(
-        r"CGST @ 9%\s*([\d,]+\.\d{2})"
+        r"CGST\s*@\s*[\d.]+%\s*([\d,]+\.\d{2})"
     )
 
     sgst = find(
-        r"SGST @ 9%\s*([\d,]+\.\d{2})"
+        r"SGST\s*@\s*[\d.]+%\s*([\d,]+\.\d{2})"
     )
 
     igst = find(
-        r"IGST @ 0%\s*([\d,]+\.\d{2})"
+        r"IGST\s*@\s*[\d.]+%\s*([\d,]+\.\d{2})"
     )
 
     total_amount = find(
@@ -62,7 +63,7 @@ def extract_invoice_data(text: str) -> dict:
         if value is None:
             return None
 
-        return float(value.replace(",", ""))
+        return to_money(value)
 
     return {
         "vendor_name": vendor_name,

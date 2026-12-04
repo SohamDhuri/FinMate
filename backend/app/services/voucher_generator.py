@@ -1,3 +1,6 @@
+from app.services.money import ZERO, money_or_zero
+
+
 def generate_purchase_voucher(invoice: dict) -> dict:
     """
     Generate a purchase voucher recommendation
@@ -5,11 +8,11 @@ def generate_purchase_voucher(invoice: dict) -> dict:
     """
 
     vendor_name = invoice.get("vendor_name")
-    taxable_amount = float(invoice.get("taxable_amount", 0))
-    cgst = float(invoice.get("cgst", 0))
-    sgst = float(invoice.get("sgst", 0))
-    igst = float(invoice.get("igst", 0))
-    total_amount = float(invoice.get("total_amount", 0))
+    taxable_amount = money_or_zero(invoice.get("taxable_amount"))
+    cgst = money_or_zero(invoice.get("cgst"))
+    sgst = money_or_zero(invoice.get("sgst"))
+    igst = money_or_zero(invoice.get("igst"))
+    total_amount = money_or_zero(invoice.get("total_amount"))
 
     entries = []
 
@@ -17,7 +20,7 @@ def generate_purchase_voucher(invoice: dict) -> dict:
     entries.append({
         "ledger": "Office Supplies A/c",
         "debit": taxable_amount,
-        "credit": 0
+        "credit": ZERO
     })
 
     # CGST
@@ -25,7 +28,7 @@ def generate_purchase_voucher(invoice: dict) -> dict:
         entries.append({
             "ledger": "Input CGST A/c",
             "debit": cgst,
-            "credit": 0
+            "credit": ZERO
         })
 
     # SGST
@@ -33,7 +36,7 @@ def generate_purchase_voucher(invoice: dict) -> dict:
         entries.append({
             "ledger": "Input SGST A/c",
             "debit": sgst,
-            "credit": 0
+            "credit": ZERO
         })
 
     # IGST
@@ -41,18 +44,18 @@ def generate_purchase_voucher(invoice: dict) -> dict:
         entries.append({
             "ledger": "Input IGST A/c",
             "debit": igst,
-            "credit": 0
+            "credit": ZERO
         })
 
     # Vendor payable
     entries.append({
         "ledger": vendor_name,
-        "debit": 0,
+        "debit": ZERO,
         "credit": total_amount
     })
 
-    total_debit = sum(entry["debit"] for entry in entries)
-    total_credit = sum(entry["credit"] for entry in entries)
+    total_debit = sum((entry["debit"] for entry in entries), ZERO)
+    total_credit = sum((entry["credit"] for entry in entries), ZERO)
 
     return {
         "voucher_type": "Purchase",
@@ -62,5 +65,5 @@ def generate_purchase_voucher(invoice: dict) -> dict:
         "entries": entries,
         "total_debit": total_debit,
         "total_credit": total_credit,
-        "balanced": round(total_debit, 2) == round(total_credit, 2)
+        "balanced": total_debit == total_credit
     }
