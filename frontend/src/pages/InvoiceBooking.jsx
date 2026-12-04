@@ -1,7 +1,5 @@
-
 import { useState } from "react";
-
-const API_URL = "http://127.0.0.1:8000";
+import { API_URL } from "../config";
 
 function InvoiceBooking() {
     const [file, setFile] = useState(null);
@@ -86,13 +84,17 @@ function InvoiceBooking() {
         setMessage("");
 
         try {
-            const url =
-                `${API_URL}/api/invoices/${review.review_id}/${decision}` +
-                (decision === "reject"
-                    ? `?reason=${encodeURIComponent(rejectionReason.trim())}`
-                    : "");
+            const url = `${API_URL}/api/invoices/${review.review_id}/${decision}`;
+            const options = { method: "POST" };
 
-            const response = await fetch(url, { method: "POST" });
+            if (decision === "reject") {
+                options.headers = { "Content-Type": "application/json" };
+                options.body = JSON.stringify({
+                    reason: rejectionReason.trim(),
+                });
+            }
+
+            const response = await fetch(url, options);
             const data = await response.json();
 
             if (!response.ok) {

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException
+from pydantic import BaseModel
 from pathlib import Path
 from app.services.document_processor import extract_text_from_pdf
 from app.services.invoice_extractor import extract_invoice_data
@@ -11,6 +12,11 @@ import shutil
 import uuid
 
 router = APIRouter(prefix="/api/invoices", tags=["Invoices"])
+
+class RejectRequest(BaseModel):
+    """The data sent when a reviewer rejects a voucher."""
+
+    reason: str
 
 # Temporary storage for vouchers awaiting review.
 # Data will be lost when the backend restarts.
@@ -171,7 +177,7 @@ async def approve_voucher(review_id: str):
 
 
 @router.post("/{review_id}/reject")
-async def reject_voucher(review_id: str, reason: str):
+async def reject_voucher(review_id: str, body: RejectRequest):
     review = voucher_reviews.get(review_id)
 
     if review is None:
@@ -183,14 +189,14 @@ async def reject_voucher(review_id: str, reason: str):
             detail="This voucher has already been reviewed."
         )
 
-    if not reason.strip():
+    if not body.reason.strip():
         raise HTTPException(
             status_code=400,
             detail="A rejection reason is required."
         )
 
     review["approval_status"] = "REJECTED"
-    review["rejection_reason"] = reason.strip()
+    review["rejection_reason"] = body.reason.strip()
 
     return {
         "message": "Voucher rejected.",

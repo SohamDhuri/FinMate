@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import InvoiceBooking from "./pages/InvoiceBooking";
+import { API_URL } from "./config";
+
 
 function App() {
   const [currentPage, setCurrentPage] = useState("dashboard");
   const [backendStatus, setBackendStatus] = useState("Checking...");
 
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/health")
+    fetch(`${API_URL}/health`)
       .then((response) => response.json())
       .then((data) => {
         setBackendStatus(data.status);
